@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TON Cases — NFT & Gifts Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #090d16;
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.72) 0%, rgba(15, 23, 42, 0.88) 100%);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .rarity-common { border-color: rgba(148, 163, 184, 0.35); box-shadow: inset 0 0 20px rgba(148, 163, 184, 0.08); }
+    .rarity-rare { border-color: rgba(56, 189, 248, 0.45); box-shadow: inset 0 0 22px rgba(56, 189, 248, 0.14); }
+    .rarity-epic { border-color: rgba(192, 132, 252, 0.5); box-shadow: inset 0 0 24px rgba(192, 132, 252, 0.16); }
+    .rarity-legendary { border-color: rgba(251, 191, 36, 0.6); box-shadow: inset 0 0 28px rgba(251, 191, 36, 0.22); }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.75; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.03); }
+    }
+    .animate-glow {
+      animation: pulseGlow 2.8s infinite ease-in-out;
+    }
+    .roulette-track {
+      display: flex;
+      will-change: transform;
+    }
+  </style>
+</head>
+<body class="pb-24">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-[#090d16]/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div id="user-avatar" class="w-9 h-9 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-500 flex items-center justify-center font-bold text-sm shadow-lg shadow-sky-500/20">
+        TG
+      </div>
+      <div>
+        <div id="user-name" class="text-sm font-bold leading-tight text-white">@crypto_user</div>
+        <div class="text-[11px] text-emerald-400 flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> Online
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button onclick="openTopUpModal()" class="flex items-center gap-1.5 bg-slate-800/90 hover:bg-slate-700/90 border border-amber-500/30 px-2.5 py-1.5 rounded-xl transition">
+        <span class="text-sm">⭐</span>
+        <span id="stars-balance" class="text-xs font-extrabold text-amber-300">1 250</span>
+        <span class="w-4 h-4 rounded-md bg-amber-500 text-slate-950 font-black text-xs flex items-center justify-center">+</span>
+      </button>
+      <button onclick="openTopUpModal()" class="flex items-center gap-1.5 bg-slate-800/90 hover:bg-slate-700/90 border border-sky-500/30 px-2.5 py-1.5 rounded-xl transition">
+        <span class="text-sm">💎</span>
+        <span id="ton-balance" class="text-xs font-extrabold text-sky-300">4.50</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Live Drops Ticker -->
+  <section class="px-4 pt-3">
+    <div class="flex items-center justify-between mb-1.5">
+      <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span> Live-дропы
+      </span>
+      <span class="text-[11px] text-slate-500">Обновляется в реальном времени</span>
+    </div>
+    <div id="live-drops" class="flex gap-2 overflow-x-auto pb-1"></div>
+  </section>
+
+  <!-- TAB: CASES -->
+  <main id="tab-cases" class="px-4 pt-3 space-y-5">
+    <!-- Promo Banner -->
+    <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-600 via-sky-600 to-cyan-500 p-4 shadow-xl shadow-sky-900/30">
+      <div class="relative z-10 flex items-center justify-between">
+        <div>
+          <span class="inline-block bg-black/30 text-white text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md mb-1">
+            Ежедневный бонус
+          </span>
+          <h2 class="text-lg font-black text-white leading-snug">Бесплатный NFT-кейс</h2>
+          <p class="text-xs text-sky-100/90 mt-0.5">Открой и забери подарок в коллекцию</p>
+          <button onclick="openFreeCase()" class="mt-3 bg-white text-slate-950 font-extrabold text-xs px-4 py-2 rounded-xl shadow-md active:scale-95 transition">
+            Открыть бесплатно 🎁
+          </button>
+        </div>
+        <div class="text-5xl animate-glow">🎁</div>
+      </div>
+    </div>
+
+    <!-- Cases Grid -->
+    <div>
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-extrabold text-white">Доступные кейсы</h3>
+        <span class="text-xs text-slate-400">6 коллекций</span>
+      </div>
+      <div id="cases-grid" class="grid grid-cols-2 gap-3"></div>
+    </div>
+  </main>
+
+  <!-- TAB: UPGRADE -->
+  <main id="tab-upgrade" class="hidden px-4 pt-4 space-y-4">
+    <div class="glass-card rounded-2xl p-4 text-center">
+      <h2 class="text-lg font-extrabold text-white">Апгрейд NFT</h2>
+      <p class="text-xs text-slate-400 mt-1">Выберите предмет из инвентаря и попробуйте улучшить его до более редкого</p>
+      <div class="mt-4 flex items-center justify-around">
+        <div id="upgrade-source" class="w-24 h-24 rounded-2xl border border-dashed border-slate-600 flex flex-col items-center justify-center text-xs text-slate-400 p-2">
+          <span>Ваш NFT</span>
+        </div>
+        <div class="text-2xl font-black text-sky-400">➔</div>
+        <div class="w-24 h-24 rounded-2xl border border-amber-400/50 bg-amber-500/10 flex flex-col items-center justify-center p-2">
+          <span class="text-3xl">👑</span>
+          <span class="text-[11px] font-bold text-amber-300 mt-1">x2.5 Шанс</span>
+        </div>
+      </div>
+      <button onclick="runUpgrade()" class="mt-5 w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 font-extrabold text-sm text-white shadow-lg shadow-sky-500/25 active:scale-95 transition">
+        Улучшить (45% шанс)
+      </button>
+    </div>
+    <div>
+      <h4 class="text-xs font-bold uppercase text-slate-400 mb-2">Нажмите на предмет для выбора:</h4>
+      <div id="upgrade-inventory-list" class="grid grid-cols-3 gap-2"></div>
+    </div>
+  </main>
+
+  <!-- TAB: INVENTORY -->
+  <main id="tab-inventory" class="hidden px-4 pt-4 space-y-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-lg font-extrabold text-white">Мой инвентарь</h2>
+        <p class="text-xs text-slate-400">Выигрыши можно продать за Stars или вывести в TG</p>
+      </div>
+      <span id="inv-count" class="text-xs font-bold bg-slate-800 px-2.5 py-1 rounded-lg text-sky-400">0 шт.</span>
+    </div>
+    <div id="inventory-grid" class="grid grid-cols-2 gap-3"></div>
+  </main>
+
+  <!-- TAB: PROFILE -->
+  <main id="tab-profile" class="hidden px-4 pt-4 space-y-4">
+    <div class="glass-card rounded-2xl p-4 flex items-center gap-3.5">
+      <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-xl font-black">
+        TG
+      </div>
+      <div>
+        <div id="profile-name" class="text-base font-extrabold text-white">@crypto_user</div>
+        <div id="profile-id" class="text-xs text-slate-400">ID: 84920144</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <div class="glass-card rounded-2xl p-3.5">
+        <div class="text-xs text-slate-400">Открыто кейсов</div>
+        <div id="stat-opened" class="text-xl font-black text-white mt-1">0</div>
+      </div>
+      <div class="glass-card rounded-2xl p-3.5">
+        <div class="text-xs text-slate-400">Реферальный бонус</div>
+        <div class="text-xl font-black text-emerald-400 mt-1">+15%</div>
+      </div>
+    </div>
+
+    <div class="glass-card rounded-2xl p-4 space-y-2.5">
+      <div class="text-sm font-bold text-white">Пригласи друзей</div>
+      <p class="text-xs text-slate-400">Получай 15% в Stars с каждого пополнения приглашённого друга.</p>
+      <button onclick="copyRefLink()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-sky-300 transition">
+        Скопировать реферальную ссылку 📋
+      </button>
+    </div>
+  </main>
+
+  <!-- CASE ROULETTE MODAL -->
+  <div id="case-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md glass-card rounded-3xl p-5 border border-slate-700/80 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="modal-case-title" class="text-lg font-black text-white">Кейс</h3>
+          <p id="modal-case-subtitle" class="text-xs text-slate-400">Испытайте удачу</p>
+        </div>
+        <button onclick="closeCaseModal()" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <!-- Roulette Window -->
+      <div class="relative overflow-hidden rounded-2xl bg-slate-950 border border-slate-800 py-4">
+        <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-0.5 bg-amber-400 z-20 shadow-[0_0_12px_#fbbf24]"></div>
+        <div id="roulette-track" class="roulette-track gap-2 px-4"></div>
+      </div>
+
+      <!-- Possible Drops -->
+      <div>
+        <div class="text-[11px] font-bold uppercase text-slate-400 mb-2">Содержимое кейса:</div>
+        <div id="modal-drops-list" class="grid grid-cols-4 gap-2"></div>
+      </div>
+
+      <button id="spin-btn" onclick="spinCase()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm shadow-lg shadow-amber-500/25 active:scale-95 transition">
+        Открыть кейс
+      </button>
+    </div>
+  </div>
+
+  <!-- TOP UP MODAL (Telegram Stars + TON) -->
+  <div id="topup-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md glass-card rounded-3xl p-5 border border-slate-700/80 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-white">Пополнение баланса</h3>
+        <button onclick="closeTopUpModal()" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="buyStars(100)" class="p-3 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-amber-500/40 text-left transition">
+          <div class="text-sm font-black text-amber-300">100 ⭐ <span class="text-[10px] text-emerald-400">+20 ⭐</span></div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Telegram Stars</div>
+        </button>
+        <button onclick="buyStars(250)" class="p-3 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-amber-500/40 text-left transition">
+          <div class="text-sm font-black text-amber-300">250 ⭐ <span class="text-[10px] text-emerald-400">+50 ⭐</span></div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Telegram Stars</div>
+        </button>
+        <button onclick="buyStars(500)" class="p-3 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-amber-500/40 text-left transition">
+          <div class="text-sm font-black text-amber-300">500 ⭐ <span class="text-[10px] text-emerald-400">+100 ⭐</span></div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Telegram Stars</div>
+        </button>
+        <button onclick="buyStars(1000)" class="p-3 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-amber-500/40 text-left transition">
+          <div class="text-sm font-black text-amber-300">1000 ⭐ <span class="text-[10px] text-emerald-400">+200 ⭐</span></div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Telegram Stars</div>
+        </button>
+      </div>
+
+      <p class="text-[11px] text-slate-400 text-center">
+        Оплата проходит через официальное окно Telegram Stars (<code class="text-sky-400">openInvoice</code>) при подключении вашего бэкенда.
+      </p>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 border border-sky-500/50 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-2xl"></div>
+
+  <!-- Bottom Navigation -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-[#0b1120]/95 backdrop-blur-lg border-t border-slate-800 px-3 py-2 flex justify-around">
+    <button onclick="switchTab('cases')" id="nav-cases" class="flex flex-col items-center gap-0.5 text-sky-400 font-bold text-[11px]">
+      <span class="text-lg">📦</span>
+      <span>Кейсы</span>
+    </button>
+    <button onclick="switchTab('upgrade')" id="nav-upgrade" class="flex flex-col items-center gap-0.5 text-slate-400 font-semibold text-[11px]">
+      <span class="text-lg">⚡</span>
+      <span>Апгрейд</span>
+    </button>
+    <button onclick="switchTab('inventory')" id="nav-inventory" class="flex flex-col items-center gap-0.5 text-slate-400 font-semibold text-[11px]">
+      <span class="text-lg">🎒</span>
+      <span>Инвентарь</span>
+    </button>
+    <button onclick="switchTab('profile')" id="nav-profile" class="flex flex-col items-center gap-0.5 text-slate-400 font-semibold text-[11px]">
+      <span class="text-lg">👤</span>
+      <span>Профиль</span>
+    </button>
+  </nav>
+
+  <script>
+    // Telegram WebApp SDK Init
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      const user = tg.initDataUnsafe?.user;
+      if (user) {
+        const displayName = user.username ? `@${user.username}` : user.first_name;
+        document.getElementById('user-name').textContent = displayName;
+        document.getElementById('profile-name').textContent = displayName;
+        document.getElementById('profile-id').textContent = `ID: ${user.id}`;
+        document.getElementById('user-avatar').textContent = (user.first_name || 'U')[0].toUpperCase();
+      }
+    }
+
+    // State
+    let starsBalance = 1250;
+    let tonBalance = 4.50;
+    let openedCount = 0;
+    let selectedCase = null;
+    let isSpinning = false;
+    let selectedUpgradeIndex = null;
+
+    const inventory = [
+      { name: 'Blue Star', emoji: '💠', rarity: 'rare', price: 180 },
+      { name: 'Cyber Bear', emoji: '🧸', rarity: 'common', price: 90 }
+    ];
+
+    const casesData = [
+      {
+        id: 'starter',
+        name: 'Starter Box',
+        price: 100,
+        emoji: '📦',
+        badge: 'Хит',
+        items: [
+          { name: 'Sweet Lollipop', emoji: '🍭', rarity: 'common', price: 60, weight: 50 },
+          { name: 'Toy Bear', emoji: '🧸', rarity: 'common', price: 90, weight: 30 },
+          { name: 'Blue Star', emoji: '💠', rarity: 'rare', price: 180, weight: 15 },
+          { name: 'Crystal Ring', emoji: '💍', rarity: 'epic', price: 420, weight: 5 }
+        ]
+      },
+      {
+        id: 'ton_gem',
+        name: 'TON Diamond',
+        price: 250,
+        emoji: '💎',
+        badge: 'TON',
+        items: [
+          { name: 'Neon Rose', emoji: '🌹', rarity: 'common', price: 140, weight: 45 },
+          { name: 'Blue Star', emoji: '💠', rarity: 'rare', price: 240, weight: 32 },
+          { name: 'Magic Potion', emoji: '🧪', rarity: 'epic', price: 520, weight: 18 },
+          { name: 'Durov Cap', emoji: '🧢', rarity: 'legendary', price: 1200, weight: 5 }
+        ]
+      },
+      {
+        id: 'cyber_gifts',
+        name: 'Telegram Gifts',
+        price: 400,
+        emoji: '🎁',
+        badge: 'New',
+        items: [
+          { name: 'Party Sparkler', emoji: '🧨', rarity: 'rare', price: 260, weight: 45 },
+          { name: 'Crystal Ball', emoji: '🔮', rarity: 'epic', price: 550, weight: 35 },
+          { name: 'Golden Watch', emoji: '⌚', rarity: 'epic', price: 850, weight: 15 },
+          { name: 'Plush Pepe', emoji: '🐸', rarity: 'legendary', price: 2200, weight: 5 }
+        ]
+      },
+      {
+        id: 'whale_vault',
+        name: 'Whale Vault',
+        price: 750,
+        emoji: '👑',
+        badge: 'VIP',
+        items: [
+          { name: 'Crystal Ring', emoji: '💍', rarity: 'epic', price: 500, weight: 45 },
+          { name: 'Golden Watch', emoji: '⌚', rarity: 'epic', price: 900, weight: 30 },
+          { name: 'Durov Cap', emoji: '🧢', rarity: 'legendary', price: 1600, weight: 18 },
+          { name: 'Astral Crown', emoji: '👑', rarity: 'legendary', price: 3500, weight: 7 }
+        ]
+      },
+      {
+        id: 'pepe_hunt',
+        name: 'Pepe Hunt',
+        price: 500,
+        emoji: '🐸',
+        badge: 'x10',
+        items: [
+          { name: 'Toy Bear', emoji: '🧸', rarity: 'common', price: 200, weight: 50 },
+          { name: 'Magic Potion', emoji: '🧪', rarity: 'rare', price: 480, weight: 30 },
+          { name: 'Golden Watch', emoji: '⌚', rarity: 'epic', price: 950, weight: 15 },
+          { name: 'Plush Pepe', emoji: '🐸', rarity: 'legendary', price: 2500, weight: 5 }
+        ]
+      },
+      {
+        id: 'night_drop',
+        name: 'Night Drop',
+        price: 150,
+        emoji: '🌙',
+        badge: 'Hot',
+        items: [
+          { name: 'Sweet Lollipop', emoji: '🍭', rarity: 'common', price: 80, weight: 48 },
+          { name: 'Neon Rose', emoji: '🌹', rarity: 'rare', price: 170, weight: 32 },
+          { name: 'Crystal Ball', emoji: '🔮', rarity: 'epic', price: 390, weight: 16 },
+          { name: 'Durov Cap', emoji: '🧢', rarity: 'legendary', price: 980, weight: 4 }
+        ]
+      }
+    ];
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function updateBalancesUI() {
+      document.getElementById('stars-balance').textContent = starsBalance.toLocaleString('ru-RU');
+      document.getElementById('ton-balance').textContent = tonBalance.toFixed(2);
+      document.getElementById('stat-opened').textContent = openedCount;
+      renderInventory();
+    }
+
+    function renderLiveDrops() {
+      const container = document.getElementById('live-drops');
+      const sample = [
+        { user: '@alex_ton', emoji: '🐸', rarity: 'legendary' },
+        { user: '@mira_nft', emoji: '🧢', rarity: 'legendary' },
+        { user: '@denis77', emoji: '💍', rarity: 'epic' },
+        { user: '@katya_s', emoji: '💠', rarity: 'rare' },
+        { user: '@vova_dev', emoji: '⌚', rarity: 'epic' }
+      ];
+      container.innerHTML = sample.map(d => `
+        <div class="shrink-0 glass-card rarity-${d.rarity} rounded-xl px-2.5 py-1.5 flex items-center gap-2">
+          <span class="text-lg">${d.emoji}</span>
+          <span class="text-[11px] font-semibold text-slate-300">${d.user}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderCases() {
+      const grid = document.getElementById('cases-grid');
+      grid.innerHTML = casesData.map(c => `
+        <div onclick="openCaseModal('${c.id}')" class="glass-card rounded-2xl p-3.5 flex flex-col justify-between cursor-pointer active:scale-95 transition relative overflow-hidden">
+          <span class="self-start text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/30">
+            ${c.badge}
+          </span>
+          <div class="my-3 text-center text-5xl drop-shadow">${c.emoji}</div>
+          <div>
+            <div class="text-sm font-extrabold text-white truncate">${c.name}</div>
+            <div class="mt-2 w-full py-1.5 rounded-xl bg-slate-800/90 border border-amber-500/30 text-center text-xs font-black text-amber-300">
+              ${c.price} ⭐
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderInventory() {
+      const grid = document.getElementById('inventory-grid');
+      const upgList = document.getElementById('upgrade-inventory-list');
+      document.getElementById('inv-count').textContent = `${inventory.length} шт.`;
+
+      if (inventory.length === 0) {
+        grid.innerHTML = `<div class="col-span-2 text-center text-xs text-slate-500 py-8">Инвентарь пуст. Откройте первый кейс!</div>`;
+        upgList.innerHTML = `<div class="col-span-3 text-center text-xs text-slate-500 py-4">Нет предметов для апгрейда</div>`;
+        return;
+      }
+
+      grid.innerHTML = inventory.map((item, idx) => `
+        <div class="glass-card rarity-${item.rarity} rounded-2xl p-3 flex flex-col items-center text-center">
+          <div class="text-4xl my-2">${item.emoji}</div>
+          <div class="text-xs font-extrabold text-white">${item.name}</div>
+          <div class="text-[11px] text-amber-300 font-bold mt-0.5">${item.price} ⭐</div>
+          <button onclick="sellItem(${idx})" class="mt-2.5 w-full py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold transition">
+            Продать за ${item.price} ⭐
+          </button>
+        </div>
+      `).join('');
+
+      upgList.innerHTML = inventory.map((item, idx) => `
+        <div onclick="selectUpgradeItem(${idx})" class="glass-card rarity-${item.rarity} rounded-xl p-2 text-center cursor-pointer ${selectedUpgradeIndex === idx ? 'ring-2 ring-sky-400' : ''}">
+          <div class="text-2xl">${item.emoji}</div>
+          <div class="text-[10px] font-bold text-white truncate mt-1">${item.name}</div>
+        </div>
+      `).join('');
+    }
+
+    function sellItem(idx) {
+      const item = inventory[idx];
+      if (!item) return;
+      starsBalance += item.price;
+      inventory.splice(idx, 1);
+      selectedUpgradeIndex = null;
+      updateBalancesUI();
+      showToast(`Продано: ${item.name} (+${item.price} ⭐)`);
+    }
+
+    function selectUpgradeItem(idx) {
+      selectedUpgradeIndex = idx;
+      const item = inventory[idx];
+      document.getElementById('upgrade-source').innerHTML = `
+        <span class="text-3xl">${item.emoji}</span>
+        <span class="text-[10px] font-bold text-white mt-1">${item.name}</span>
+      `;
+      renderInventory();
+    }
+
+    function runUpgrade() {
+      if (selectedUpgradeIndex === null || !inventory[selectedUpgradeIndex]) {
+        showToast('Сначала выберите предмет из инвентаря');
+        return;
+      }
+      const win = Math.random() < 0.45;
+      if (win) {
+        inventory[selectedUpgradeIndex] = { name: 'Astral Crown', emoji: '👑', rarity: 'legendary', price: 2400 };
+        showToast('Успех! Получен предмет Astral Crown 👑');
+      } else {
+        inventory.splice(selectedUpgradeIndex, 1);
+        showToast('Не повезло! Предмет сгорел при апгрейде');
+      }
+      selectedUpgradeIndex = null;
+      document.getElementById('upgrade-source').innerHTML = `<span>Ваш NFT</span>`;
+      updateBalancesUI();
+    }
+
+    function openCaseModal(caseId) {
+      selectedCase = casesData.find(c => c.id === caseId);
+      if (!selectedCase) return;
+      document.getElementById('modal-case-title').textContent = selectedCase.name;
+      document.getElementById('modal-case-subtitle').textContent = `Стоимость открытия: ${selectedCase.price} ⭐`;
+      document.getElementById('spin-btn').textContent = `Открыть за ${selectedCase.price} ⭐`;
+
+      document.getElementById('modal-drops-list').innerHTML = selectedCase.items.map(i => `
+        <div class="glass-card rarity-${i.rarity} rounded-xl p-2 text-center">
+          <div class="text-2xl">${i.emoji}</div>
+          <div class="text-[10px] font-bold text-slate-300 truncate mt-1">${i.price} ⭐</div>
+        </div>
+      `).join('');
+
+      buildRouletteStrip(selectedCase.items[0]);
+      document.getElementById('case-modal').classList.remove('hidden');
+    }
+
+    function closeCaseModal() {
+      if (isSpinning) return;
+      document.getElementById('case-modal').classList.add('hidden');
+    }
+
+    function pickWeightedItem(items) {
+      const total = items.reduce((sum, i) => sum + i.weight, 0);
+      let rnd = Math.random() * total;
+      for (const item of items) {
+        if (rnd < item.weight) return item;
+        rnd -= item.weight;
+      }
+      return items[0];
+    }
+
+    function buildRouletteStrip(winningItem) {
+      const track = document.getElementById('roulette-track');
+      track.style.transition = 'none';
+      track.style.transform = 'translateX(0px)';
+      const cards = [];
+      for (let i = 0; i < 36; i++) {
+        const item = i === 30 ? winningItem : selectedCase.items[Math.floor(Math.random() * selectedCase.items.length)];
+        cards.push(`
+          <div class="shrink-0 w-20 h-20 rounded-xl glass-card rarity-${item.rarity} flex flex-col items-center justify-center">
+            <span class="text-3xl">${item.emoji}</span>
+            <span class="text-[10px] font-bold text-slate-300 mt-1">${item.price} ⭐</span>
+          </div>
+        `);
+      }
+      track.innerHTML = cards.join('');
+    }
+
+    function spinCase() {
+      if (isSpinning || !selectedCase) return;
+      if (starsBalance < selectedCase.price) {
+        showToast('Недостаточно Stars! Пополните баланс');
+        openTopUpModal();
+        return;
+      }
+      starsBalance -= selectedCase.price;
+      openedCount += 1;
+      updateBalancesUI();
+
+      isSpinning = true;
+      const prize = pickWeightedItem(selectedCase.items);
+      buildRouletteStrip(prize);
+
+      const track = document.getElementById('roulette-track');
+      requestAnimationFrame(() => {
+        track.style.transition = 'transform 3.4s cubic-bezier(0.12, 0.85, 0.2, 1)';
+        track.style.transform = 'translateX(-2490px)';
+      });
+
+      setTimeout(() => {
+        isSpinning = false;
+        inventory.unshift({ ...prize });
+        updateBalancesUI();
+        showToast(`Вы выиграли: ${prize.name} (${prize.price} ⭐)!`);
+        if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+      }, 3550);
+    }
+
+    function openFreeCase() {
+      const freePrize = { name: 'Blue Star', emoji: '💠', rarity: 'rare', price: 180 };
+      inventory.unshift(freePrize);
+      openedCount += 1;
+      updateBalancesUI();
+      showToast('Ежедневный подарок: Blue Star 💠 добавлен в инвентарь!');
+    }
+
+    function openTopUpModal() {
+      document.getElementById('topup-modal').classList.remove('hidden');
+    }
+
+    function closeTopUpModal() {
+      document.getElementById('topup-modal').classList.add('hidden');
+    }
+
+    async function buyStars(amount) {
+      const bonus = Math.floor(amount * 0.2);
+      const total = amount + bonus;
+
+      // Если подключён ваш бэкенд /api/create-stars-invoice и приложение открыто в Telegram:
+      if (tg && tg.initData) {
+        try {
+          const res = await fetch('/api/create-stars-invoice', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              initData: tg.initData,
+              stars: amount
+            })
+          });
+          if (res.ok) {
+            const { invoice_link } = await res.json();
+            tg.openInvoice(invoice_link, (status) => {
+              if (status === 'paid') {
+                starsBalance += total;
+                updateBalancesUI();
+                closeTopUpModal();
+                showToast(`Оплачено! Начислено +${total} ⭐`);
+              }
+            });
+            return;
+          }
+        } catch (e) {
+          // Фоллбэк для локального теста без сервера
+        }
+      }
+
+      // Демо-пополнение при локальном запуске без бэкенда
+      starsBalance += total;
+      updateBalancesUI();
+      closeTopUpModal();
+      showToast(`Демо-пополнение: +${total} ⭐`);
+    }
+
+    function copyRefLink() {
+      const link = 'https://t.me/your_bot?start=ref_84920144';
+      navigator.clipboard?.writeText(link);
+      showToast('Реферальная ссылка скопирована!');
+    }
+
+    function switchTab(tab) {
+      ['cases', 'upgrade', 'inventory', 'profile'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const navBtn = document.getElementById(`nav-${t}`);
+        navBtn.classList.toggle('text-sky-400', t === tab);
+        navBtn.classList.toggle('text-slate-400', t !== tab);
+      });
+    }
+
+    renderLiveDrops();
+    renderCases();
+    updateBalancesUI();
+  </script>
+</body>
+</html>
