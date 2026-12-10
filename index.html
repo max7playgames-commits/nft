@@ -608,7 +608,7 @@
       // Если подключён ваш бэкенд /api/create-stars-invoice и приложение открыто в Telegram:
       if (tg && tg.initData) {
         try {
-          const res = await fetch('/api/create-stars-invoice', {
+          const res = await fetch('https://nft2-r2h3.onrender.com/api/create-stars-invoice, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
