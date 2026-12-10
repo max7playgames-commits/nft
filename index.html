@@ -601,6 +601,13 @@
       document.getElementById('topup-modal').classList.add('hidden');
     }
 
+    function applyDemoTopUp(total) {
+      starsBalance += total;
+      updateBalancesUI();
+      closeTopUpModal();
+      showToast(`Демо-пополнение: +${total} ⭐`);
+    }
+
     async function buyStars(amount) {
       const bonus = Math.floor(amount * 0.2);
       const total = amount + bonus;
@@ -618,20 +625,33 @@
           });
           if (res.ok) {
             const { invoice_link } = await res.json();
-            tg.openInvoice(invoice_link, (status) => {
-              if (status === 'paid') {
-                starsBalance += total;
-                updateBalancesUI();
-                closeTopUpModal();
-                showToast(`Оплачено! Начислено +${total} ⭐`);
-              }
-            });
-            return;
+            if (invoice_link && typeof tg.openInvoice === 'function') {
+              tg.openInvoice(invoice_link, (status) => {
+                if (status === 'paid') {
+                  starsBalance += total;
+                  updateBalancesUI();
+                  closeTopUpModal();
+                  showToast(`Оплачено! Начислено +${total} ⭐`);
+                } else if (status === 'failed') {
+                  showToast('Оплата не прошла');
+                }
+              });
+              return;
+            }
           }
+          showToast('Сервер недоступен — выполнено демо-начисление');
+          applyDemoTopUp(total);
+          return;
         } catch (e) {
-          // Фоллбэк для локального теста без сервера
+          // Фоллбэк при ошибке сети или недоступном бэкенде
+          showToast('Нет связи с сервером — выполнено демо-начисление');
+          applyDemoTopUp(total);
+          return;
         }
       }
+
+      // Фоллбэк при запуске вне Telegram WebApp (например, в браузере)
+      applyDemoTopUp(total);
     }
 
     function copyRefLink() {
